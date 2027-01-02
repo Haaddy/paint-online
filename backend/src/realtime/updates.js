@@ -1,3 +1,4 @@
+import { stripTextElements } from "../lib/elements.js";
 import { recordPendingChanges } from "./commits.js";
 import { getRoom, roomName } from "./rooms.js";
 
@@ -32,7 +33,7 @@ function parseElements(raw) {
     }
   }
 
-  return { value: raw };
+  return { value: stripTextElements(raw) };
 }
 
 function collectAcceptedElements(state, elements) {

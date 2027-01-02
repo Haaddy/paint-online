@@ -1,3 +1,5 @@
+import { stripTextElements } from "./elements.js";
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,5 +32,6 @@ export function parseContent(raw) {
   if (raw.elements !== undefined && !Array.isArray(raw.elements)) {
     return { error: "Invalid board content." };
   }
-  return { value: raw };
+  if (raw.elements === undefined) return { value: raw };
+  return { value: { ...raw, elements: stripTextElements(raw.elements) } };
 }

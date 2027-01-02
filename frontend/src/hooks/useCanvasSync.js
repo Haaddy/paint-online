@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { CaptureUpdateAction, reconcileElements } from "@excalidraw/excalidraw";
+import { stripTextElements } from "../lib/elements";
 
 const FLUSH_DELAY = 60;
 const COMMIT_DELAY = 650;
@@ -39,18 +40,20 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
 
   const applyRemoteElements = useCallback((incoming) => {
     if (!Array.isArray(incoming) || incoming.length === 0) return;
+    const cleanIncoming = stripTextElements(incoming);
+    if (cleanIncoming.length === 0) return;
 
     const api = apiRef.current;
     if (!api) {
       pendingRemoteRef.current = [
         ...(pendingRemoteRef.current ?? []),
-        ...incoming,
+        ...cleanIncoming,
       ];
       return;
     }
 
     const localElements = api.getSceneElementsIncludingDeleted();
-    const merged = reconcileElements(localElements, incoming, {
+    const merged = reconcileElements(localElements, cleanIncoming, {
       editingTextElement: null,
       resizingElement: null,
       newElement: null,
@@ -81,14 +84,17 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
     if (typeof revision === "number" && revision < revisionRef.current.latest) return;
     if (typeof revision === "number") historyRevisionRef.current = revision;
 
+    const cleanIncoming = stripTextElements(incoming);
+    if (cleanIncoming.length === 0) return;
+
     const api = apiRef.current;
     const local = api.getSceneElementsIncludingDeleted();
-    const replacements = toElementMap(incoming);
-    const merged = reconcileElements(local, incoming, api.getAppState()).map(
+    const replacements = toElementMap(cleanIncoming);
+    const merged = reconcileElements(local, cleanIncoming, api.getAppState()).map(
       (element) => replacements.get(element.id) ?? element,
     );
     const selectedElementIds = { ...api.getAppState().selectedElementIds };
-    for (const element of incoming) {
+    for (const element of cleanIncoming) {
       if (element.isDeleted) delete selectedElementIds[element.id];
     }
     knownElementsRef.current = toElementMap(merged);
@@ -240,6 +246,22 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
 
   const handleChange = useCallback(
     (elements, appState) => {
+      if (appState?.activeTool?.type === "text") {
+        queueMicrotask(() => {
+          if (apiRef.current?.getAppState().activeTool?.type === "text") {
+            apiRef.current.setActiveTool({ type: "selection" });
+          }
+        });
+      }
+
+      const cleanElements = stripTextElements(elements);
+      if (cleanElements !== elements) {
+        apiRef.current?.updateScene({
+          elements: cleanElements,
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      }
+
       const wasEditingText = editingTextRef.current;
       editingTextRef.current = Boolean(appState?.editingTextElement);
       if (editingTextRef.current) clearCommitTimer();
@@ -247,7 +269,7 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
       const nextMap = new Map();
       const changed = [];
 
-      for (const el of elements) {
+      for (const el of cleanElements) {
         if (!el || typeof el.id !== "string") continue;
         const prev = prevMap.get(el.id);
         if (!prev || elementFingerprint(prev) !== elementFingerprint(el)) {

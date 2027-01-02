@@ -4,6 +4,7 @@ import "@excalidraw/excalidraw/index.css";
 import { useBoardSocket } from "../hooks/useBoardSocket";
 import { useCanvasSync } from "../hooks/useCanvasSync";
 import { useBoardHistory } from "../hooks/useBoardHistory";
+import { stripTextElements } from "../lib/elements";
 
 const UI_OPTIONS = { tools: { image: false, text: false } };
 
@@ -12,6 +13,15 @@ function isInteractiveTarget(target) {
     target instanceof HTMLElement &&
     Boolean(target.closest("button, a, input, textarea, select, [contenteditable='true']"))
   );
+}
+
+function isTypingTarget(target) {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target.tagName === "TEXTAREA" || target.tagName === "SELECT") return true;
+  if (target.tagName !== "INPUT") return false;
+  const type = target.getAttribute("type") ?? "text";
+  return !["button", "checkbox", "radio", "range", "color", "file"].includes(type);
 }
 
 export default function BoardCanvas({
@@ -25,9 +35,12 @@ export default function BoardCanvas({
   onPresence,
 }) {
   const initialData = useMemo(() => {
-    const restored = restore(initialContent ?? null, { viewBackgroundColor: "#ffffff" }, null);
+    const content = initialContent
+      ? { ...initialContent, elements: stripTextElements(initialContent.elements ?? []) }
+      : null;
+    const restored = restore(content, { viewBackgroundColor: "#ffffff" }, null);
     return {
-      elements: restored.elements,
+      elements: stripTextElements(restored.elements),
       appState: restored.appState,
       files: restored.files,
     };
@@ -70,24 +83,39 @@ export default function BoardCanvas({
     event.stopPropagation();
   }, []);
 
-  const blockTextKeyDown = useCallback((event) => {
-    if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (isInteractiveTarget(event.target)) return;
-    event.preventDefault();
-    event.stopPropagation();
+  const blockTextPaste = useCallback((data) => {
+    if (!data?.elements) return false;
+    if (!Array.isArray(data.elements)) return undefined;
+    const clean = stripTextElements(data.elements);
+    if (clean.length === 0) return false;
+    data.elements = clean;
+    return undefined;
   }, []);
 
-  const blockTextPaste = useCallback((data) => {
-    if (data?.elements) return undefined;
-    return false;
+  useEffect(() => {
+    function blockTextKeys(event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (event.key === "Enter") {
+        if (isInteractiveTarget(event.target)) return;
+      } else {
+        const key = event.key.toLowerCase();
+        if (key !== "t" && event.key !== "8") return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    }
+
+    window.addEventListener("keydown", blockTextKeys, true);
+    return () => window.removeEventListener("keydown", blockTextKeys, true);
   }, []);
 
   return (
     <div
-      className="h-full w-full"
+      className="board-canvas h-full w-full"
       onPointerDownCapture={sync.handlePointerDown}
       onDoubleClickCapture={blockTextDoubleClick}
-      onKeyDownCapture={blockTextKeyDown}
     >
       <Excalidraw
         initialData={initialData}

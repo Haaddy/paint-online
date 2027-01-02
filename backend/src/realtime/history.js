@@ -47,6 +47,14 @@ function applyHistoryTransition(state, changes, targetKey) {
     const target = targetKey === "before" ? change.before : change.after;
     const fallback = targetKey === "before" ? change.after : change.before;
 
+    if (
+      current?.type === "text" ||
+      target?.type === "text" ||
+      fallback?.type === "text"
+    ) {
+      continue;
+    }
+
     const next =
       target === null
         ? deleteElementState(current, fallback)

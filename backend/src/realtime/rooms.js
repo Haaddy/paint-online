@@ -1,3 +1,4 @@
+import { stripTextElements } from "../lib/elements.js";
 import { getBoardById } from "../services/boards.js";
 
 const rooms = new Map();
@@ -12,8 +13,10 @@ export function normalizeContent(raw) {
     raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const { elements: rawElements, ...rest } = content;
   const elements = Array.isArray(rawElements)
-    ? rawElements.filter(
-        (el) => el && typeof el === "object" && typeof el.id === "string",
+    ? stripTextElements(
+        rawElements.filter(
+          (el) => el && typeof el === "object" && typeof el.id === "string",
+        ),
       )
     : [];
 

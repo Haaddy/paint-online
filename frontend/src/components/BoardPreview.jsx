@@ -1,4 +1,4 @@
-const SKIP_TYPES = new Set(["selection", "frame", "magicframe", "embed"]);
+const SKIP_TYPES = new Set(["selection", "frame", "magicframe", "embed", "text"]);
 
 function rotatePoint(x, y, cx, cy, angle) {
   const cos = Math.cos(angle);

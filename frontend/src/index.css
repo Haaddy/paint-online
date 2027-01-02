@@ -89,7 +89,8 @@
 
 .excalidraw .undo-redo-buttons,
 .excalidraw .App-toolbar button[aria-label="Undo"],
-.excalidraw .App-toolbar button[aria-label="Redo"] {
+.excalidraw .App-toolbar button[aria-label="Redo"],
+.board-canvas label:has([data-testid="toolbar-text"]) {
   display: none !important;
 }
 
