@@ -1,11 +1,18 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Excalidraw, restore } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { useBoardSocket } from "../hooks/useBoardSocket";
 import { useCanvasSync } from "../hooks/useCanvasSync";
 import { useBoardHistory } from "../hooks/useBoardHistory";
 
-const UI_OPTIONS = { tools: { image: false } };
+const UI_OPTIONS = { tools: { image: false, text: false } };
+
+function isInteractiveTarget(target) {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(target.closest("button, a, input, textarea, select, [contenteditable='true']"))
+  );
+}
 
 export default function BoardCanvas({
   boardId,
@@ -57,13 +64,37 @@ export default function BoardCanvas({
     onControls,
   });
 
+  const blockTextDoubleClick = useCallback((event) => {
+    if (isInteractiveTarget(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, []);
+
+  const blockTextKeyDown = useCallback((event) => {
+    if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isInteractiveTarget(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, []);
+
+  const blockTextPaste = useCallback((data) => {
+    if (data?.elements) return undefined;
+    return false;
+  }, []);
+
   return (
-    <div className="h-full w-full" onPointerDownCapture={sync.handlePointerDown}>
+    <div
+      className="h-full w-full"
+      onPointerDownCapture={sync.handlePointerDown}
+      onDoubleClickCapture={blockTextDoubleClick}
+      onKeyDownCapture={blockTextKeyDown}
+    >
       <Excalidraw
         initialData={initialData}
         theme="light"
         langCode="en"
         UIOptions={UI_OPTIONS}
+        onPaste={blockTextPaste}
         excalidrawAPI={sync.handleApi}
         onChange={sync.handleChange}
       />
