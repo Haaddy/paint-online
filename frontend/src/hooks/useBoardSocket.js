@@ -8,7 +8,11 @@ export function useBoardSocket({ boardId, userId, handlersRef }) {
   useEffect(() => {
     if (!boardId || !userId) return undefined;
 
-    const socket = io({ auth: { userId }, autoConnect: false });
+    const apiUrl = import.meta.env.VITE_API_URL;
+    const socketUrl =
+      apiUrl && apiUrl.startsWith("http") ? new URL(apiUrl).origin : null;
+    const options = { auth: { userId }, autoConnect: false };
+    const socket = socketUrl ? io(socketUrl, options) : io(options);
     socketRef.current = socket;
     let disposed = false;
 
