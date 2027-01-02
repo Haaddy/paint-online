@@ -17,7 +17,7 @@ export function BoardsPage({ currentUser, rename }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    document.title = "Your boards — Kletka";
+    document.title = "Your boards — paint-online";
   }, []);
 
   function handleCreated(board) {

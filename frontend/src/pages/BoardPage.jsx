@@ -19,6 +19,25 @@ import { useBoard } from "../hooks/useBoard";
 
 const BoardCanvas = lazy(() => import("../components/BoardCanvas.jsx"));
 
+function PresenceBadge({ count }) {
+  if (!count) return null;
+
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      aria-label={`${count} online`}
+      className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-white/85"
+    >
+      <span
+        className="h-2 w-2 rounded-full bg-[#5fe08f]"
+        aria-hidden="true"
+      />
+      {count}
+    </span>
+  );
+}
+
 function SaveStatus({ state }) {
   if (state === "idle") return null;
 
@@ -63,6 +82,7 @@ export function BoardPage({ currentUser, rename }) {
   const { board, status, reload } = useBoard(boardId);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [saveState, setSaveState] = useState("idle");
+  const [onlineCount, setOnlineCount] = useState(0);
   const [historyError, setHistoryError] = useState("");
   const [history, setHistory] = useState({
     canUndo: false,
@@ -74,6 +94,7 @@ export function BoardPage({ currentUser, rename }) {
 
   useEffect(() => {
     setSaveState("idle");
+    setOnlineCount(0);
     setHistoryError("");
     setHistory({
       canUndo: false,
@@ -84,7 +105,7 @@ export function BoardPage({ currentUser, rename }) {
   }, [boardId]);
 
   useEffect(() => {
-    document.title = board ? `${board.name} — Kletka` : "Board — Kletka";
+    document.title = board ? `${board.name} — paint-online` : "Board — paint-online";
   }, [board]);
 
   if (status === "loading") {
@@ -143,6 +164,7 @@ export function BoardPage({ currentUser, rename }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <PresenceBadge count={onlineCount} />
             <SaveStatus state={saveState} />
             <div className="flex items-center gap-1">
               <Button
@@ -217,6 +239,7 @@ export function BoardPage({ currentUser, rename }) {
             onSyncState={setSaveState}
             onHistory={setHistory}
             onHistoryError={setHistoryError}
+            onPresence={setOnlineCount}
             onControls={(controls) => {
               controlsRef.current = controls;
             }}

@@ -10,6 +10,7 @@ export function useBoardHistory({
   socketRef,
   joinedRef,
   prepareHistory,
+  finishHistory,
   applyHistoryTransition,
   noteRevision,
   onHistory,
@@ -35,6 +36,7 @@ export function useBoardHistory({
     const event = direction === "undo" ? "board:undo" : "board:redo";
     return new Promise((resolve) => {
       socket.emit(event, { boardId }, (ack) => {
+        finishHistory();
         if (ack?.history) callbacksRef.current.onHistory(ack.history);
         if (ack?.ok) {
           applyHistoryTransition(ack.elements, ack.revision);
@@ -47,7 +49,7 @@ export function useBoardHistory({
         resolve(ack ?? { ok: false });
       });
     });
-  }, [boardId, socketRef, joinedRef, prepareHistory, applyHistoryTransition, noteRevision]);
+  }, [boardId, socketRef, joinedRef, prepareHistory, finishHistory, applyHistoryTransition, noteRevision]);
 
   useEffect(() => {
     const notifyControls = callbacksRef.current.onControls;

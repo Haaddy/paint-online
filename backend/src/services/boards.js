@@ -4,7 +4,7 @@ const creator = { select: { id: true, nickname: true } };
 const EMPTY_CONTENT = {
   type: "excalidraw",
   version: 2,
-  source: "kletka",
+  source: "paint-online",
   elements: [],
   appState: {},
   files: {},
@@ -49,8 +49,8 @@ export async function updateBoard(id, data) {
   }
 }
 
-export function saveBoardContent(id, content) {
-  return prisma.board.update({
+export function saveBoardContent(id, content, db = prisma) {
+  return db.board.update({
     where: { id },
     data: { content },
     select: { id: true, updatedAt: true },

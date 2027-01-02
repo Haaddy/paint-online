@@ -22,6 +22,7 @@ export function useBoardSocket({ boardId, userId, handlersRef }) {
 
         joinedRef.current = true;
         if (ack.history) handlersRef.current?.onHistory(ack.history);
+        if (ack.presence) handlersRef.current?.onPresence?.(ack.presence.count ?? 0);
         handlersRef.current?.onJoined(ack);
       });
     }
@@ -38,12 +39,18 @@ export function useBoardSocket({ boardId, userId, handlersRef }) {
       if (payload?.boardId === boardId) handlersRef.current?.onHistory(payload);
     }
 
+    function handlePresence(payload) {
+      if (payload?.boardId !== boardId) return;
+      handlersRef.current?.onPresence?.(payload.count ?? 0);
+    }
+
     function handleError() {
       handlersRef.current?.onError();
     }
 
     function handleDisconnect() {
       joinedRef.current = false;
+      handlersRef.current?.onPresence?.(0);
       handlersRef.current?.onDisconnect();
     }
 
@@ -52,6 +59,7 @@ export function useBoardSocket({ boardId, userId, handlersRef }) {
     socket.on("board:update", handleUpdate);
     socket.on("board:saved", handleSaved);
     socket.on("board:history", handleHistory);
+    socket.on("board:presence", handlePresence);
     socket.on("board:error", handleError);
     socket.connect();
 

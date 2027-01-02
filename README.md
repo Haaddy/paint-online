@@ -1,4 +1,4 @@
-# Kletka — collaborative whiteboard
+# paint-online — collaborative whiteboard
 
 Real-time collaborative drawing boards. No registration: pick a nickname and start drawing together.
 

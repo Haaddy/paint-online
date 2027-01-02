@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BrandLockup } from "./Brand";
+import { BrandWordmark } from "./Brand";
 import { Button } from "./ui/Button";
 import { Spinner } from "./ui/Spinner";
 import { TextField } from "./ui/TextField";
@@ -11,7 +11,7 @@ export function NicknameGate({ enter }) {
   const inputRef = useRef(null);
 
   useEffect(() => {
-    document.title = "Welcome — Kletka";
+    document.title = "Welcome — paint-online";
     inputRef.current?.focus();
   }, []);
 
@@ -39,17 +39,14 @@ export function NicknameGate({ enter }) {
   return (
     <div className="app-canvas flex min-h-screen flex-col">
       <header className="mx-auto flex h-16 w-full max-w-[1200px] items-center px-5 sm:px-8">
-        <BrandLockup />
+        <BrandWordmark />
       </header>
 
       <main className="flex flex-1 items-center justify-center px-5 pb-16 pt-6 sm:px-8">
         <div className="w-full max-w-[420px] rounded-[20px] bg-paper p-6 shadow-panel sm:p-8">
           <h1 className="font-display text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-ink text-balance">
-            What should we call you?
+            Enter Your NickName
           </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-muted">
-            This name shows on every board. No account needed — you can change it later.
-          </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-6">
             <TextField

@@ -15,6 +15,7 @@ export default function BoardCanvas({
   onHistory,
   onHistoryError,
   onControls,
+  onPresence,
 }) {
   const initialData = useMemo(() => {
     const restored = restore(initialContent ?? null, { viewBackgroundColor: "#ffffff" }, null);
@@ -38,15 +39,17 @@ export default function BoardCanvas({
       onDisconnect: sync.onDisconnect,
       beforeDisconnect: sync.beforeDisconnect,
       onHistory,
+      onPresence,
     };
   }, [sync.onJoined, sync.onUpdate, sync.onSaved, sync.onError,
-    sync.onDisconnect, sync.beforeDisconnect, onHistory]);
+    sync.onDisconnect, sync.beforeDisconnect, onHistory, onPresence]);
 
   useBoardHistory({
     boardId,
     socketRef,
     joinedRef,
     prepareHistory: sync.prepareHistory,
+    finishHistory: sync.finishHistory,
     applyHistoryTransition: sync.applyHistoryTransition,
     noteRevision: sync.noteRevision,
     onHistory,

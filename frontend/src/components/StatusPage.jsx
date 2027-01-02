@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BrandLockup } from "./Brand";
+import { BrandWordmark } from "./Brand";
 
 export function StatusPage({ title, message, action }) {
   return (
@@ -7,10 +7,10 @@ export function StatusPage({ title, message, action }) {
       <header className="mx-auto flex h-16 w-full max-w-[1200px] items-center px-5 sm:px-8">
         <Link
           to="/"
-          aria-label="Kletka home"
+          aria-label="paint-online home"
           className="inline-flex rounded-[8px] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
-          <BrandLockup />
+          <BrandWordmark />
         </Link>
       </header>
 

@@ -4,7 +4,7 @@ import { LinkButton } from "../components/ui/Button";
 
 export function NotFoundPage() {
   useEffect(() => {
-    document.title = "Page not found — Kletka";
+    document.title = "Page not found — paint-online";
   }, []);
 
   return (

@@ -25,8 +25,13 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
   const flushTimerRef = useRef(null);
   const commitTimerRef = useRef(null);
   const pointerActiveRef = useRef(false);
+  const editingTextRef = useRef(false);
   const pointerFrameRef = useRef(null);
   const dirtyActionRef = useRef(false);
+  const updatesInFlightRef = useRef(new Map());
+  const commitsInFlightRef = useRef(0);
+  const historyInFlightRef = useRef(0);
+  const saveErrorRef = useRef(false);
   const handleChangeRef = useRef(null);
   const revisionRef = useRef({ latest: 0, saved: 0 });
   const historyRevisionRef = useRef(-1);
@@ -96,16 +101,22 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
 
   const updateSyncState = useCallback(() => {
     const socket = socketRef.current;
-    const { latest, saved } = revisionRef.current;
     const hasLocal =
-      pendingRef.current.size > 0 || flushTimerRef.current !== null;
+      pendingRef.current.size > 0 || flushTimerRef.current !== null ||
+      dirtyActionRef.current || updatesInFlightRef.current.size > 0 ||
+      commitsInFlightRef.current > 0 || historyInFlightRef.current > 0;
 
     if (!socket?.connected || !joinedRef.current) {
       onSyncState?.("offline");
       return;
     }
 
-    if (hasLocal || latest > saved) {
+    if (saveErrorRef.current) {
+      onSyncState?.("error");
+      return;
+    }
+
+    if (hasLocal) {
       onSyncState?.("saving");
       return;
     }
@@ -128,8 +139,11 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
 
     const elements = Array.from(pendingRef.current.values());
     pendingRef.current.clear();
+    const request = {};
+    updatesInFlightRef.current.set(request, elements);
 
     socket.emit("board:update", { boardId, elements }, (ack) => {
+      if (!updatesInFlightRef.current.delete(request)) return;
       if (!ack?.ok) {
         for (const element of elements) {
           const pending = pendingRef.current.get(element.id);
@@ -140,10 +154,12 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
             pendingRef.current.set(element.id, element);
           }
         }
-        onSyncState?.("error");
+        saveErrorRef.current = true;
+        updateSyncState();
         return;
       }
 
+      saveErrorRef.current = false;
       if (typeof ack.revision === "number") {
         revisionRef.current.latest = Math.max(
           revisionRef.current.latest,
@@ -177,14 +193,24 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
 
     const socket = socketRef.current;
     if (socket?.connected && joinedRef.current) {
-      socket.emit("board:commit", { boardId });
       dirtyActionRef.current = false;
+      commitsInFlightRef.current += 1;
+      saveErrorRef.current = false;
+      socket.emit("board:commit", { boardId }, (ack) => {
+        commitsInFlightRef.current = Math.max(0, commitsInFlightRef.current - 1);
+        if (!ack?.ok) {
+          dirtyActionRef.current = true;
+          saveErrorRef.current = true;
+        }
+        updateSyncState();
+      });
+      updateSyncState();
     }
-  }, [boardId, clearCommitTimer, clearFlushTimer, flushPending, socketRef, joinedRef]);
+  }, [boardId, clearCommitTimer, clearFlushTimer, flushPending, socketRef, joinedRef, updateSyncState]);
 
   const scheduleActionCommit = useCallback(() => {
     clearCommitTimer();
-    if (pointerActiveRef.current || apiRef.current?.getAppState().multiElement) return;
+    if (pointerActiveRef.current || editingTextRef.current || apiRef.current?.getAppState().multiElement) return;
     commitTimerRef.current = window.setTimeout(() => {
       commitTimerRef.current = null;
       commitNow();
@@ -213,7 +239,10 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
   );
 
   const handleChange = useCallback(
-    (elements) => {
+    (elements, appState) => {
+      const wasEditingText = editingTextRef.current;
+      editingTextRef.current = Boolean(appState?.editingTextElement);
+      if (editingTextRef.current) clearCommitTimer();
       const prevMap = knownElementsRef.current;
       const nextMap = new Map();
       const changed = [];
@@ -250,12 +279,15 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
 
       knownElementsRef.current = nextMap;
       if (changed.length > 0) queueLocalChanges(changed);
-      else if (dirtyActionRef.current && !pointerActiveRef.current &&
+      else if (dirtyActionRef.current && !editingTextRef.current && !pointerActiveRef.current &&
         !apiRef.current?.getAppState().multiElement && commitTimerRef.current === null) {
         scheduleActionCommit();
       }
+      if (wasEditingText && !editingTextRef.current && dirtyActionRef.current) {
+        scheduleActionCommit();
+      }
     },
-    [queueLocalChanges, scheduleActionCommit],
+    [clearCommitTimer, queueLocalChanges, scheduleActionCommit],
   );
 
   useEffect(() => {
@@ -276,7 +308,7 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
   const handlePointerDown = useCallback(() => {
     window.cancelAnimationFrame(pointerFrameRef.current);
     if (pointerActiveRef.current) finishGesture();
-    if (!apiRef.current?.getAppState().multiElement &&
+    if (!editingTextRef.current && !apiRef.current?.getAppState().multiElement &&
       (dirtyActionRef.current || pendingRef.current.size > 0)) {
       handleChangeRef.current?.(apiRef.current?.getSceneElementsIncludingDeleted() ?? []);
       commitNow();
@@ -318,13 +350,13 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
     };
     if (revisionRef.current.latest > 0) startedRef.current = true;
     if (Array.isArray(ack.content?.elements)) applyRemoteElements(ack.content.elements);
-    if (pendingRef.current.size > 0) {
+    if (pendingRef.current.size > 0 || dirtyActionRef.current) {
       clearFlushTimer();
-      flushPending();
+      commitNow();
     } else {
       updateSyncState();
     }
-  }, [applyRemoteElements, clearFlushTimer, flushPending, updateSyncState]);
+  }, [applyRemoteElements, clearFlushTimer, commitNow, updateSyncState]);
 
   const onUpdate = useCallback((payload) => {
     if (payload.historyTransition) {
@@ -348,11 +380,33 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
   const onError = useCallback(() => onSyncState?.("error"), [onSyncState]);
 
   const prepareHistory = useCallback(() => {
-    clearCommitTimer();
-    clearFlushTimer();
-    flushPending();
-    dirtyActionRef.current = false;
-  }, [clearCommitTimer, clearFlushTimer, flushPending]);
+    if (dirtyActionRef.current || pendingRef.current.size) commitNow();
+    historyInFlightRef.current += 1;
+    updateSyncState();
+  }, [commitNow, updateSyncState]);
+
+  const finishHistory = useCallback(() => {
+    historyInFlightRef.current = Math.max(0, historyInFlightRef.current - 1);
+    updateSyncState();
+  }, [updateSyncState]);
+
+  const onDisconnect = useCallback(() => {
+    for (const elements of updatesInFlightRef.current.values()) {
+      for (const element of elements) {
+        const pending = pendingRef.current.get(element.id);
+        if (!pending || (element.version ?? 0) > (pending.version ?? 0)) {
+          pendingRef.current.set(element.id, element);
+        }
+      }
+    }
+    if (updatesInFlightRef.current.size || commitsInFlightRef.current) {
+      dirtyActionRef.current = true;
+    }
+    updatesInFlightRef.current.clear();
+    commitsInFlightRef.current = 0;
+    historyInFlightRef.current = 0;
+    updateSyncState();
+  }, [updateSyncState]);
 
   const beforeDisconnect = useCallback((socket) => {
     clearFlushTimer();
@@ -368,8 +422,8 @@ export function useCanvasSync({ boardId, initialData, socketRef, joinedRef, onSy
 
   return {
     handleApi, handleChange, handlePointerDown, applyHistoryTransition,
-    noteRevision, prepareHistory, onJoined, onUpdate, onSaved, onError,
-    onDisconnect: updateSyncState, beforeDisconnect,
+    noteRevision, prepareHistory, finishHistory, onJoined, onUpdate, onSaved, onError,
+    onDisconnect, beforeDisconnect,
   };
 }
 
